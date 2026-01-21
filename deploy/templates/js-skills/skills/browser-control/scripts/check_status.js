@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 
 /**
- * Browser Control 服务状态检查脚本
+ * Browser Control Service Status Check Script
  * 
- * 用法：node check_status.js [--json]
+ * Usage: node check_status.js [--json]
  * 
- * 检查项：
- * 1. 服务是否运行
- * 2. 浏览器扩展是否连接
- * 3. 标签页是否可用
+ * Checks:
+ * 1. Whether service is running
+ * 2. Whether browser extension is connected
+ * 3. Whether tabs are available
  */
 
 const http = require('http');
@@ -16,7 +16,7 @@ const http = require('http');
 const BASE_URL = 'http://localhost:3333';
 
 /**
- * 发送 HTTP 请求
+ * Send HTTP request
  */
 function request(url) {
     return new Promise((resolve, reject) => {
@@ -38,13 +38,13 @@ function request(url) {
         
         req.setTimeout(5000, () => {
             req.destroy();
-            reject(new Error('请求超时'));
+            reject(new Error('Request timeout'));
         });
     });
 }
 
 /**
- * 检查服务状态
+ * Check service status
  */
 async function checkStatus() {
     const result = {
@@ -54,32 +54,32 @@ async function checkStatus() {
         tabs: { ok: false, message: '', count: 0 }
     };
     
-    // 1. 检查服务状态
+    // 1. Check service status
     try {
         const statusRes = await request(`${BASE_URL}/api/browser/status`);
         
         if (statusRes.status === 200 && statusRes.data?.status === 'success') {
             const data = statusRes.data.data;
             result.service.ok = data.isRunning === true;
-            result.service.message = result.service.ok ? '服务运行中' : '服务未运行';
+            result.service.message = result.service.ok ? 'Service running' : 'Service not running';
             
-            // 检查扩展连接
+            // Check extension connection
             const wsInfo = data.connections?.extensionWebSocket;
             if (wsInfo) {
                 result.extension.connections = wsInfo.activeConnections || 0;
                 result.extension.ok = result.extension.connections > 0;
                 result.extension.message = result.extension.ok 
-                    ? `已连接 ${result.extension.connections} 个浏览器扩展`
-                    : '无浏览器扩展连接';
+                    ? `${result.extension.connections} browser extension(s) connected`
+                    : 'No browser extension connected';
             }
         } else {
-            result.service.message = '服务响应异常';
+            result.service.message = 'Service response abnormal';
         }
     } catch (err) {
-        result.service.message = `服务不可用: ${err.message}`;
+        result.service.message = `Service unavailable: ${err.message}`;
     }
     
-    // 2. 检查标签页（仅在服务和扩展都正常时）
+    // 2. Check tabs (only when service and extension are both OK)
     if (result.service.ok && result.extension.ok) {
         try {
             const tabsRes = await request(`${BASE_URL}/api/browser/tabs`);
@@ -88,22 +88,22 @@ async function checkStatus() {
                 const tabs = tabsRes.data.tabs || [];
                 result.tabs.count = tabs.length;
                 result.tabs.ok = true;
-                result.tabs.message = `可访问 ${tabs.length} 个标签页`;
+                result.tabs.message = `${tabs.length} tab(s) accessible`;
             } else {
-                result.tabs.message = '获取标签页失败';
+                result.tabs.message = 'Failed to get tabs';
             }
         } catch (err) {
-            result.tabs.message = `获取标签页失败: ${err.message}`;
+            result.tabs.message = `Failed to get tabs: ${err.message}`;
         }
     } else {
-        result.tabs.message = '跳过（服务或扩展未就绪）';
+        result.tabs.message = 'Skipped (service or extension not ready)';
     }
     
     return result;
 }
 
 /**
- * 格式化输出
+ * Format output
  */
 function formatOutput(result, jsonMode) {
     if (jsonMode) {
@@ -113,30 +113,30 @@ function formatOutput(result, jsonMode) {
     
     const icon = (ok) => ok ? '✅' : '❌';
     
-    console.log('\n=== Browser Control 状态检查 ===\n');
-    console.log(`${icon(result.service.ok)} 服务: ${result.service.message}`);
-    console.log(`${icon(result.extension.ok)} 扩展: ${result.extension.message}`);
-    console.log(`${icon(result.tabs.ok)} 标签页: ${result.tabs.message}`);
-    console.log(`\n检查时间: ${result.timestamp}`);
+    console.log('\n=== Browser Control Status Check ===\n');
+    console.log(`${icon(result.service.ok)} Service: ${result.service.message}`);
+    console.log(`${icon(result.extension.ok)} Extension: ${result.extension.message}`);
+    console.log(`${icon(result.tabs.ok)} Tabs: ${result.tabs.message}`);
+    console.log(`\nCheck time: ${result.timestamp}`);
     
     const allOk = result.service.ok && result.extension.ok && result.tabs.ok;
-    console.log(`\n总体状态: ${allOk ? '✅ 正常' : '⚠️ 存在问题'}\n`);
+    console.log(`\nOverall status: ${allOk ? '✅ OK' : '⚠️ Issues detected'}\n`);
     
     if (!allOk) {
-        console.log('排查建议:');
+        console.log('Troubleshooting tips:');
         if (!result.service.ok) {
-            console.log('  - 确认 Browser Control Manager 应用已启动');
-            console.log('  - 检查端口 3333 是否被占用');
+            console.log('  - Ensure Browser Control Manager app is running');
+            console.log('  - Check if port 3333 is occupied');
         }
         if (!result.extension.ok) {
-            console.log('  - 确认浏览器扩展已安装并启用');
-            console.log('  - 检查扩展的 WebSocket 连接地址是否正确 (ws://localhost:8080)');
+            console.log('  - Ensure browser extension is installed and enabled');
+            console.log('  - Check if extension WebSocket address is correct (ws://localhost:8080)');
         }
         console.log('');
     }
 }
 
-// 主函数
+// Main function
 async function main() {
     const jsonMode = process.argv.includes('--json');
     
@@ -144,14 +144,14 @@ async function main() {
         const result = await checkStatus();
         formatOutput(result, jsonMode);
         
-        // 设置退出码
+        // Set exit code
         const allOk = result.service.ok && result.extension.ok && result.tabs.ok;
         process.exit(allOk ? 0 : 1);
     } catch (err) {
         if (jsonMode) {
             console.log(JSON.stringify({ error: err.message }));
         } else {
-            console.error('检查失败:', err.message);
+            console.error('Check failed:', err.message);
         }
         process.exit(1);
     }

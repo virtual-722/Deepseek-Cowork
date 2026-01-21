@@ -1,31 +1,31 @@
 #!/usr/bin/env node
 
 /**
- * restore_memory.js - 恢复历史对话
+ * restore_memory.js - Restore History Conversation
  * 
- * 用法：
- *   node restore_memory.js --list                    # 列出可恢复的活跃记忆
- *   node restore_memory.js --list-all                # 列出所有可恢复的记忆（包含归档）
- *   node restore_memory.js <memory-id>               # 恢复指定记忆，输出 JSON
- *   node restore_memory.js --conversation <conv-id>  # 恢复完整对话（合并所有片段）
- *   node restore_memory.js --help                    # 显示帮助
+ * Usage:
+ *   node restore_memory.js --list                    # List restorable active memories
+ *   node restore_memory.js --list-all                # List all restorable memories (incl. archived)
+ *   node restore_memory.js <memory-id>               # Restore specific memory, output JSON
+ *   node restore_memory.js --conversation <conv-id>  # Restore complete conversation (merge fragments)
+ *   node restore_memory.js --help                    # Show help
  * 
- * 功能：
- *   1. 列出所有包含 messages.json 的记忆（可恢复）
- *   2. 读取指定记忆的 messages.json，输出供系统恢复
- *   3. 恢复完整对话：合并同一 conversationId 的所有记忆片段
+ * Features:
+ *   1. List all memories with messages.json (restorable)
+ *   2. Read specified memory's messages.json, output for system restore
+ *   3. Restore complete conversation: merge all fragments with same conversationId
  * 
- * 输出格式（JSON）：
- *   单个记忆：
+ * Output format (JSON):
+ *   Single memory:
  *   {
  *     "success": true,
  *     "memoryId": "mem-20260118-143000",
- *     "topic": "讨论主题...",
+ *     "topic": "Discussion topic...",
  *     "messages": [{ "role": "user", "text": "...", "timestamp": "..." }],
  *     "isArchived": false
  *   }
  *   
- *   完整对话：
+ *   Complete conversation:
  *   {
  *     "success": true,
  *     "conversationId": "conv-20260118-160000",
@@ -40,28 +40,29 @@ const path = require('path');
 const http = require('http');
 const { getConfig, ensureDataDir, getApiUrl } = require('./paths');
 
-// 配置（从 paths.js 获取）
+// Config (from paths.js)
 const CONFIG = getConfig();
 
 /**
- * 从 summary.md 中提取主题
+ * Extract topic from summary.md
  */
 function extractTopic(summaryPath) {
   if (!fs.existsSync(summaryPath)) {
-    return '未知主题';
+    return 'Unknown topic';
   }
   
   try {
     const content = fs.readFileSync(summaryPath, 'utf8');
-    const titleMatch = content.match(/^# 对话记忆：(.+)$/m);
-    return titleMatch ? titleMatch[1].trim() : '未知主题';
+    const titleMatch = content.match(/^# Conversation Memory：(.+)$/m) || 
+                       content.match(/^# 对话记忆：(.+)$/m);
+    return titleMatch ? titleMatch[1].trim() : 'Unknown topic';
   } catch (e) {
-    return '未知主题';
+    return 'Unknown topic';
   }
 }
 
 /**
- * 从记忆 ID 提取时间戳
+ * Extract timestamp from memory ID
  */
 function extractTimestamp(memoryId) {
   const match = memoryId.match(/mem-(\d{8})-(\d{6})/);
@@ -74,14 +75,14 @@ function extractTimestamp(memoryId) {
 }
 
 /**
- * 获取单个记忆的信息
+ * Get single memory info
  */
 function getMemoryInfo(memoryDir, isArchived) {
   const id = path.basename(memoryDir);
   const messagesPath = path.join(memoryDir, CONFIG.messagesFile);
   const summaryPath = path.join(memoryDir, 'summary.md');
   
-  // 检查是否有 messages.json（支持恢复）
+  // Check if has messages.json (supports restore)
   const canRestore = fs.existsSync(messagesPath);
   
   let messageCount = 0;
@@ -91,9 +92,9 @@ function getMemoryInfo(memoryDir, isArchived) {
     try {
       const data = JSON.parse(fs.readFileSync(messagesPath, 'utf8'));
       
-      // 支持两种格式：
-      // 新格式: { meta: {...}, messages: [...] }
-      // 旧格式: [...]（直接是消息数组）
+      // Support two formats:
+      // New format: { meta: {...}, messages: [...] }
+      // Old format: [...] (direct message array)
       if (Array.isArray(data)) {
         messageCount = data.length;
       } else if (data.messages && Array.isArray(data.messages)) {
@@ -101,7 +102,7 @@ function getMemoryInfo(memoryDir, isArchived) {
         conversationId = data.meta?.conversationId || null;
       }
     } catch (e) {
-      // 忽略解析错误
+      // Ignore parse errors
     }
   }
   
@@ -117,7 +118,7 @@ function getMemoryInfo(memoryDir, isArchived) {
 }
 
 /**
- * 获取指定目录下的所有记忆
+ * Get all memories from directory
  */
 function getMemoriesFromDir(dir, isArchived) {
   const fullDir = path.join(CONFIG.memoriesDir, dir);
@@ -133,7 +134,7 @@ function getMemoriesFromDir(dir, isArchived) {
 }
 
 /**
- * 列出可恢复的记忆
+ * List restorable memories
  */
 function listMemories(includeArchived = false) {
   ensureDataDir();
@@ -145,15 +146,15 @@ function listMemories(includeArchived = false) {
   const restorableMemories = allMemories.filter(m => m.canRestore);
   
   if (restorableMemories.length === 0) {
-    console.log('没有可恢复的记忆（需要包含 messages.json 文件）');
+    console.log('No restorable memories (requires messages.json file)');
     console.log('');
-    console.log('提示：只有新保存的记忆才包含 messages.json，旧记忆不支持恢复。');
+    console.log('Tip: Only newly saved memories contain messages.json, older memories do not support restore.');
     return;
   }
   
-  console.log(`可恢复的记忆列表 (共 ${restorableMemories.length} 个)：\n`);
+  console.log(`Restorable memories (${restorableMemories.length} total):\n`);
   
-  // 按 conversationId 分组统计
+  // Group by conversationId
   const convGroups = {};
   restorableMemories.forEach(mem => {
     if (mem.conversationId) {
@@ -165,27 +166,27 @@ function listMemories(includeArchived = false) {
   });
   
   restorableMemories.forEach((mem, index) => {
-    const locationLabel = mem.isArchived ? '[归档]' : '[活跃]';
+    const locationLabel = mem.isArchived ? '[Archived]' : '[Active]';
     console.log(`${index + 1}. ${locationLabel} ${mem.id}`);
-    console.log(`   主题：${mem.topic}`);
-    console.log(`   消息数：${mem.messageCount} 条`);
+    console.log(`   Topic: ${mem.topic}`);
+    console.log(`   Messages: ${mem.messageCount}`);
     if (mem.conversationId) {
       const groupCount = convGroups[mem.conversationId]?.length || 1;
-      const groupLabel = groupCount > 1 ? ` (共 ${groupCount} 个片段)` : '';
-      console.log(`   对话ID：${mem.conversationId}${groupLabel}`);
+      const groupLabel = groupCount > 1 ? ` (${groupCount} fragments total)` : '';
+      console.log(`   Conversation ID: ${mem.conversationId}${groupLabel}`);
     }
     console.log('');
   });
   
-  // 显示不可恢复的记忆数量
+  // Show count of non-restorable memories
   const notRestorableCount = allMemories.length - restorableMemories.length;
   if (notRestorableCount > 0) {
-    console.log(`另有 ${notRestorableCount} 个记忆不支持恢复（缺少 messages.json）`);
+    console.log(`${notRestorableCount} additional memories do not support restore (missing messages.json)`);
   }
 }
 
 /**
- * 恢复指定记忆
+ * Restore specific memory
  */
 function restoreMemory(memoryId) {
   ensureDataDir();
@@ -195,12 +196,12 @@ function restoreMemory(memoryId) {
     return;
   }
   
-  // 先在活跃记忆中查找
+  // First search in active memories
   let memoryDir = path.join(CONFIG.memoriesDir, CONFIG.activeDir, memoryId);
   let isArchived = false;
   
   if (!fs.existsSync(memoryDir)) {
-    // 在归档记忆中查找
+    // Search in archived memories
     memoryDir = path.join(CONFIG.memoriesDir, CONFIG.archiveDir, memoryId);
     isArchived = true;
     
@@ -212,7 +213,7 @@ function restoreMemory(memoryId) {
   
   const messagesPath = path.join(memoryDir, CONFIG.messagesFile);
   
-  // 检查是否有 messages.json
+  // Check if has messages.json
   if (!fs.existsSync(messagesPath)) {
     outputError('This memory does not have messages.json (saved before this feature was added)');
     return;
@@ -222,7 +223,7 @@ function restoreMemory(memoryId) {
     const content = fs.readFileSync(messagesPath, 'utf8');
     const data = JSON.parse(content);
     
-    // 支持两种格式
+    // Support two formats
     let messages;
     let conversationId = null;
     
@@ -236,11 +237,11 @@ function restoreMemory(memoryId) {
       return;
     }
     
-    // 获取主题
+    // Get topic
     const summaryPath = path.join(memoryDir, 'summary.md');
     const topic = extractTopic(summaryPath);
     
-    // 输出 JSON 结果
+    // Output JSON result
     const result = {
       success: true,
       memoryId,
@@ -258,9 +259,9 @@ function restoreMemory(memoryId) {
 }
 
 /**
- * 发送 HTTP GET 请求
- * @param {string} url 请求 URL
- * @returns {Promise<Object>} 响应数据
+ * Send HTTP GET request
+ * @param {string} url Request URL
+ * @returns {Promise<Object>} Response data
  */
 function httpGet(url) {
   return new Promise((resolve, reject) => {
@@ -286,7 +287,7 @@ function httpGet(url) {
           const result = JSON.parse(body);
           resolve(result);
         } catch (e) {
-          reject(new Error(`解析响应失败: ${body}`));
+          reject(new Error(`Failed to parse response: ${body}`));
         }
       });
     });
@@ -301,7 +302,7 @@ function httpGet(url) {
     
     req.on('timeout', () => {
       req.destroy();
-      reject(new Error('请求超时'));
+      reject(new Error('Request timeout'));
     });
     
     req.end();
@@ -309,8 +310,8 @@ function httpGet(url) {
 }
 
 /**
- * 本地方式恢复完整对话（不依赖 API）
- * @param {string} conversationId 对话ID
+ * Restore complete conversation locally (not dependent on API)
+ * @param {string} conversationId Conversation ID
  */
 function restoreConversationLocal(conversationId) {
   ensureDataDir();
@@ -320,17 +321,17 @@ function restoreConversationLocal(conversationId) {
     ...getMemoriesFromDir(CONFIG.archiveDir, true)
   ];
   
-  // 过滤出匹配 conversationId 的记忆
+  // Filter memories matching conversationId
   const matchingMemories = allMemories.filter(m => m.conversationId === conversationId && m.canRestore);
   
   if (matchingMemories.length === 0) {
     return { success: false, error: `No memories found for conversation: ${conversationId}` };
   }
   
-  // 按时间顺序排序（旧的在前）
+  // Sort by time (oldest first)
   matchingMemories.sort((a, b) => a.id.localeCompare(b.id));
   
-  // 合并所有消息
+  // Merge all messages
   const allMessages = [];
   const memoryDetails = [];
   
@@ -361,7 +362,7 @@ function restoreConversationLocal(conversationId) {
         isArchived: mem.isArchived
       });
     } catch (e) {
-      // 忽略读取错误
+      // Ignore read errors
     }
   }
   
@@ -375,8 +376,8 @@ function restoreConversationLocal(conversationId) {
 }
 
 /**
- * 恢复完整对话（合并所有片段）
- * @param {string} conversationId 对话ID
+ * Restore complete conversation (merge all fragments)
+ * @param {string} conversationId Conversation ID
  */
 async function restoreConversation(conversationId) {
   if (!conversationId) {
@@ -384,7 +385,7 @@ async function restoreConversation(conversationId) {
     return;
   }
   
-  // 尝试通过 API 获取
+  // Try API first
   try {
     const apiUrl = getApiUrl(`/conversation/${conversationId}/messages`);
     const result = await httpGet(apiUrl);
@@ -393,13 +394,13 @@ async function restoreConversation(conversationId) {
       console.log(JSON.stringify(result, null, 2));
       return;
     } else {
-      // API 返回错误，尝试本地方式
+      // API returned error, try local method
       const localResult = restoreConversationLocal(conversationId);
       console.log(JSON.stringify(localResult, null, 2));
     }
   } catch (error) {
     if (error.message === 'API_UNAVAILABLE') {
-      // API 不可用，使用本地方式
+      // API unavailable, use local method
       const localResult = restoreConversationLocal(conversationId);
       console.log(JSON.stringify(localResult, null, 2));
     } else {
@@ -409,7 +410,7 @@ async function restoreConversation(conversationId) {
 }
 
 /**
- * 输出错误 JSON
+ * Output error JSON
  */
 function outputError(message) {
   const result = {
@@ -420,34 +421,34 @@ function outputError(message) {
 }
 
 /**
- * 显示帮助信息
+ * Show help message
  */
 function showHelp() {
-  console.log('restore_memory.js - 恢复历史对话');
+  console.log('restore_memory.js - Restore History Conversation');
   console.log('');
-  console.log('用法：');
-  console.log('  node restore_memory.js --list                    列出可恢复的活跃记忆');
-  console.log('  node restore_memory.js --list-all                列出所有可恢复的记忆（包含归档）');
-  console.log('  node restore_memory.js <memory-id>               恢复指定记忆片段，输出 JSON');
-  console.log('  node restore_memory.js --conversation <conv-id>  恢复完整对话（合并所有片段）');
-  console.log('  node restore_memory.js --help                    显示帮助');
+  console.log('Usage:');
+  console.log('  node restore_memory.js --list                    List restorable active memories');
+  console.log('  node restore_memory.js --list-all                List all restorable memories (incl. archived)');
+  console.log('  node restore_memory.js <memory-id>               Restore specific memory fragment, output JSON');
+  console.log('  node restore_memory.js --conversation <conv-id>  Restore complete conversation (merge fragments)');
+  console.log('  node restore_memory.js --help                    Show help');
   console.log('');
-  console.log('示例：');
+  console.log('Examples:');
   console.log('  node restore_memory.js --list');
   console.log('  node restore_memory.js mem-20260118-143000');
   console.log('  node restore_memory.js --conversation conv-20260118-160000');
   console.log('');
-  console.log('说明：');
-  console.log('  同一轮对话（从开始到 /clear）可能被多次保存为多个记忆片段，');
-  console.log('  这些片段共享相同的 conversationId。使用 --conversation 选项');
-  console.log('  可以合并恢复同一轮对话的所有片段。');
+  console.log('Notes:');
+  console.log('  The same conversation round (from start to /clear) may be saved multiple');
+  console.log('  times as multiple memory fragments. These fragments share the same');
+  console.log('  conversationId. Use --conversation option to merge and restore all');
+  console.log('  fragments from the same conversation round.');
   console.log('');
-  console.log('注意：');
-  console.log('  只有包含 messages.json 的记忆才能恢复。');
-  console.log('  旧版本保存的记忆（没有 messages.json）无法恢复。');
+  console.log('  Only memories with messages.json can be restored.');
+  console.log('  Older memories (without messages.json) cannot be restored.');
 }
 
-// 主函数
+// Main function
 async function main() {
   const args = process.argv.slice(2);
   
@@ -475,11 +476,11 @@ async function main() {
     return;
   }
   
-  // 恢复指定记忆
+  // Restore specific memory
   restoreMemory(args[0]);
 }
 
-// 导出供其他模块调用
+// Export for other modules
 module.exports = { 
   listMemories, 
   restoreMemory,
@@ -490,10 +491,10 @@ module.exports = {
   extractTimestamp
 };
 
-// 如果直接运行此脚本
+// If run directly
 if (require.main === module) {
   main().catch(err => {
-    console.error('未知错误:', err);
+    console.error('Unknown error:', err);
     process.exit(1);
   });
 }

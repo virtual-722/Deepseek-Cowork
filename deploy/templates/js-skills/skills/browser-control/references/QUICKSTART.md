@@ -1,5 +1,5 @@
 ---
-title: Browser Control 快速开始
+title: Browser Control Quick Start
 version: 1.0.0
 created: 2026-01-10
 updated: 2026-01-10
@@ -7,23 +7,23 @@ author: agent-kaichi
 status: stable
 ---
 
-# Browser Control 快速开始
+# Browser Control Quick Start
 
-本文档提供 Browser Control Manager 常用操作的即用 curl 命令，可直接复制执行。
+This document provides ready-to-use curl commands for common Browser Control Manager operations.
 
-**基础地址**: `http://localhost:3333`
+**Base URL**: `http://localhost:3333`
 
 ---
 
-## 1. 检查服务状态
+## 1. Check Service Status
 
-确认 Browser Control Manager 服务是否正常运行。
+Verify that Browser Control Manager service is running properly.
 
 ```bash
 curl http://localhost:3333/api/browser/status
 ```
 
-**期望返回**:
+**Expected Response**:
 
 ```json
 {
@@ -40,21 +40,21 @@ curl http://localhost:3333/api/browser/status
 }
 ```
 
-**检查点**:
-- `isRunning: true` 表示服务运行中
-- `activeConnections >= 1` 表示浏览器扩展已连接
+**Checkpoints**:
+- `isRunning: true` indicates service is running
+- `activeConnections >= 1` indicates browser extension is connected
 
 ---
 
-## 2. 获取所有标签页
+## 2. Get All Tabs
 
-获取已连接浏览器的标签页列表。
+Get tab list from connected browsers.
 
 ```bash
 curl http://localhost:3333/api/browser/tabs
 ```
 
-**期望返回**:
+**Expected Response**:
 
 ```json
 {
@@ -70,44 +70,44 @@ curl http://localhost:3333/api/browser/tabs
 }
 ```
 
-**提取 tabId**:
+**Extract tabId**:
 
-标签页的 `id` 字段用于后续操作。例如上例中 `tabId` 为 `123456789`。
+The `id` field of a tab is used for subsequent operations. For example, in the above response, `tabId` is `123456789`.
 
 ---
 
-## 3. 获取指定标签页 HTML
+## 3. Get Tab HTML
 
-获取指定标签页的完整 HTML 内容。
+Get complete HTML content of a specified tab.
 
 ```bash
-# 替换 123456789 为实际的 tabId
+# Replace 123456789 with actual tabId
 curl -X POST http://localhost:3333/api/browser/get_html \
   -H "Content-Type: application/json" \
   -d '{"tabId": 123456789}'
 ```
 
-**注意**: 此操作是异步的。HTML 内容通过 SSE 事件 `tab_html_received` 返回，或使用 `requestId` 轮询获取。
+**Note**: This operation is asynchronous. HTML content is returned via SSE event `tab_html_received`, or use `requestId` to poll for results.
 
-**带 requestId 的方式**:
+**Using requestId**:
 
 ```bash
-# 发送请求
+# Send request
 curl -X POST http://localhost:3333/api/browser/get_html \
   -H "Content-Type: application/json" \
   -d '{"tabId": 123456789, "requestId": "html-req-001"}'
 
-# 等待几秒后获取结果
+# Wait a few seconds then get result
 curl http://localhost:3333/api/browser/callback_response/html-req-001
 ```
 
 ---
 
-## 4. 在页面执行 JavaScript
+## 4. Execute JavaScript on Page
 
-在指定标签页中执行 JavaScript 代码并获取返回值。
+Execute JavaScript code in a specified tab and get return value.
 
-### 获取页面标题
+### Get Page Title
 
 ```bash
 curl -X POST http://localhost:3333/api/browser/execute_script \
@@ -115,7 +115,7 @@ curl -X POST http://localhost:3333/api/browser/execute_script \
   -d '{"tabId": 123456789, "code": "document.title"}'
 ```
 
-### 获取所有链接
+### Get All Links
 
 ```bash
 curl -X POST http://localhost:3333/api/browser/execute_script \
@@ -123,7 +123,7 @@ curl -X POST http://localhost:3333/api/browser/execute_script \
   -d '{"tabId": 123456789, "code": "Array.from(document.querySelectorAll(\"a\")).map(a => ({href: a.href, text: a.textContent.trim()})).filter(a => a.href)"}'
 ```
 
-### 点击元素
+### Click Element
 
 ```bash
 curl -X POST http://localhost:3333/api/browser/execute_script \
@@ -131,7 +131,7 @@ curl -X POST http://localhost:3333/api/browser/execute_script \
   -d '{"tabId": 123456789, "code": "document.querySelector(\"button.submit\").click()"}'
 ```
 
-### 填写表单
+### Fill Form
 
 ```bash
 curl -X POST http://localhost:3333/api/browser/execute_script \
@@ -139,7 +139,7 @@ curl -X POST http://localhost:3333/api/browser/execute_script \
   -d '{"tabId": 123456789, "code": "document.querySelector(\"input[name=search]\").value = \"keyword\""}'
 ```
 
-### 获取页面文本内容
+### Get Page Text Content
 
 ```bash
 curl -X POST http://localhost:3333/api/browser/execute_script \
@@ -149,38 +149,38 @@ curl -X POST http://localhost:3333/api/browser/execute_script \
 
 ---
 
-## 5. 获取页面 Cookie
+## 5. Get Page Cookies
 
-获取指定标签页所在域名的 Cookie。
+Get cookies for the domain of a specified tab.
 
-### 从浏览器实时获取
+### Real-time Retrieval from Browser
 
 ```bash
 curl -X POST http://localhost:3333/api/browser/get_cookies \
   -H "Content-Type: application/json" \
   -d '{"tabId": 123456789, "requestId": "cookie-req-001"}'
 
-# 等待后获取结果
+# Wait then get result
 curl http://localhost:3333/api/browser/callback_response/cookie-req-001
 ```
 
-### 查询已保存的 Cookie
+### Query Saved Cookies
 
 ```bash
-# 查询所有
+# Query all
 curl "http://localhost:3333/api/browser/cookies"
 
-# 按域名过滤
+# Filter by domain
 curl "http://localhost:3333/api/browser/cookies?domain=example.com"
 ```
 
 ---
 
-## 6. 打开新 URL
+## 6. Open New URL
 
-在新标签页或指定标签页中打开 URL。
+Open URL in a new tab or specified tab.
 
-### 打开新标签页
+### Open New Tab
 
 ```bash
 curl -X POST http://localhost:3333/api/browser/open_url \
@@ -188,7 +188,7 @@ curl -X POST http://localhost:3333/api/browser/open_url \
   -d '{"url": "https://www.google.com"}'
 ```
 
-### 在指定标签页中导航
+### Navigate in Specified Tab
 
 ```bash
 curl -X POST http://localhost:3333/api/browser/open_url \
@@ -198,9 +198,9 @@ curl -X POST http://localhost:3333/api/browser/open_url \
 
 ---
 
-## 7. 关闭标签页
+## 7. Close Tab
 
-关闭指定的标签页。
+Close a specified tab.
 
 ```bash
 curl -X POST http://localhost:3333/api/browser/close_tab \
@@ -210,35 +210,35 @@ curl -X POST http://localhost:3333/api/browser/close_tab \
 
 ---
 
-## 完整工作流示例
+## Complete Workflow Example
 
-以下是一个完整的工作流：打开页面 → 等待加载 → 获取内容 → 关闭页面
+Here's a complete workflow: open page → wait for load → get content → close page
 
 ```bash
 #!/bin/bash
 
-# 1. 打开新标签页
-echo "打开页面..."
+# 1. Open new tab
+echo "Opening page..."
 curl -s -X POST http://localhost:3333/api/browser/open_url \
   -H "Content-Type: application/json" \
   -d '{"url": "https://example.com"}'
 
-# 等待页面加载
+# Wait for page to load
 sleep 3
 
-# 2. 获取标签页列表，找到新打开的标签页
-echo "获取标签页列表..."
+# 2. Get tab list, find newly opened tab
+echo "Getting tab list..."
 TABS=$(curl -s http://localhost:3333/api/browser/tabs)
 echo "$TABS"
 
-# 3. 假设 tabId 为 123456789，获取页面标题
-echo "获取页面标题..."
+# 3. Assuming tabId is 123456789, get page title
+echo "Getting page title..."
 curl -s -X POST http://localhost:3333/api/browser/execute_script \
   -H "Content-Type: application/json" \
   -d '{"tabId": 123456789, "code": "document.title"}'
 
-# 4. 关闭标签页
-echo "关闭标签页..."
+# 4. Close tab
+echo "Closing tab..."
 curl -s -X POST http://localhost:3333/api/browser/close_tab \
   -H "Content-Type: application/json" \
   -d '{"tabId": 123456789}'
@@ -246,17 +246,17 @@ curl -s -X POST http://localhost:3333/api/browser/close_tab \
 
 ---
 
-## 下一步
+## Next Steps
 
-- 查看 [API.md](API.md) 了解所有 API 详细说明
-- 查看 [SCENARIOS.md](SCENARIOS.md) 了解更多使用场景
-- 遇到问题查看 [TROUBLESHOOTING.md](TROUBLESHOOTING.md)
+- See [API.md](API.md) for detailed API documentation
+- See [SCENARIOS.md](SCENARIOS.md) for more usage scenarios
+- See [TROUBLESHOOTING.md](TROUBLESHOOTING.md) for problem resolution
 
 ---
 
-## 更新日志
+## Changelog
 
 ### v1.0.0 (2026-01-10)
-- 初始版本
-- 7 个常用操作的即用 curl 模板
-- 完整工作流示例
+- Initial version
+- 7 ready-to-use curl templates for common operations
+- Complete workflow example

@@ -1,28 +1,28 @@
 #!/usr/bin/env node
 
 /**
- * activate_memory.js - 激活归档的记忆
+ * activate_memory.js - Activate Archived Memory
  * 
- * 用法：
+ * Usage:
  *   node activate_memory.js <memory-name>
- *   node activate_memory.js --list          # 列出所有归档记忆
- *   node activate_memory.js --search <keyword>  # 搜索记忆
+ *   node activate_memory.js --list          # List all archived memories
+ *   node activate_memory.js --search <keyword>  # Search memories
  * 
- * 功能：
- *   1. 将记忆从 archive/ 移回 active/
- *   2. 更新主技能索引
- *   3. 支持列出和搜索归档记忆
+ * Features:
+ *   1. Move memory from archive/ back to active/
+ *   2. Update main skill index
+ *   3. Support listing and searching archived memories
  */
 
 const fs = require('fs');
 const path = require('path');
 const { getConfig, ensureDataDir } = require('./paths');
 
-// 配置（从 paths.js 获取）
+// Config (from paths.js)
 const CONFIG = getConfig();
 
 /**
- * 格式化日期时间
+ * Format date time
  */
 function formatDateTime(date = new Date()) {
   const year = date.getFullYear();
@@ -35,7 +35,7 @@ function formatDateTime(date = new Date()) {
 }
 
 /**
- * 读取记忆信息
+ * Read memory info
  */
 function getMemoryInfo(memoryPath) {
   const summaryPath = path.join(memoryPath, 'summary.md');
@@ -46,19 +46,21 @@ function getMemoryInfo(memoryPath) {
   
   const content = fs.readFileSync(summaryPath, 'utf8');
   
-  // 提取主题
-  const titleMatch = content.match(/^# 对话记忆：(.+)$/m);
-  const topic = titleMatch ? titleMatch[1].trim() : '未知主题';
+  // Extract topic
+  const titleMatch = content.match(/^# Conversation Memory：(.+)$/m) ||
+                     content.match(/^# 对话记忆：(.+)$/m);
+  const topic = titleMatch ? titleMatch[1].trim() : 'Unknown topic';
   
-  // 提取关键词
-  const keywordsMatch = content.match(/\*\*关键词\*\*：(.+)$/m);
+  // Extract keywords
+  const keywordsMatch = content.match(/\*\*Keywords\*\*：(.+)$/m) ||
+                        content.match(/\*\*关键词\*\*：(.+)$/m);
   const keywords = keywordsMatch ? keywordsMatch[1].trim() : '';
   
   return { topic, keywords };
 }
 
 /**
- * 获取记忆列表
+ * Get memory list
  */
 function getMemories(dir) {
   const fullDir = path.join(CONFIG.memoriesDir, dir);
@@ -78,7 +80,7 @@ function getMemories(dir) {
         name,
         path: memoryPath,
         mtime: stat.mtime,
-        topic: info ? info.topic : '未知',
+        topic: info ? info.topic : 'Unknown',
         keywords: info ? info.keywords : ''
       };
     })
@@ -86,34 +88,34 @@ function getMemories(dir) {
 }
 
 /**
- * 列出归档记忆
+ * List archived memories
  */
 function listArchivedMemories() {
   const memories = getMemories(CONFIG.archiveDir);
   
   if (memories.length === 0) {
-    console.log('归档中没有记忆');
+    console.log('No archived memories');
     return;
   }
   
-  console.log(`归档记忆列表 (共 ${memories.length} 个)：\n`);
+  console.log(`Archived memories (${memories.length} total):\n`);
   
   memories.forEach((mem, index) => {
     console.log(`${index + 1}. ${mem.name}`);
-    console.log(`   主题：${mem.topic}`);
-    console.log(`   修改时间：${formatDateTime(mem.mtime)}`);
+    console.log(`   Topic: ${mem.topic}`);
+    console.log(`   Modified: ${formatDateTime(mem.mtime)}`);
     if (mem.keywords) {
       const kw = mem.keywords.length > 50 
         ? mem.keywords.substring(0, 50) + '...' 
         : mem.keywords;
-      console.log(`   关键词：${kw}`);
+      console.log(`   Keywords: ${kw}`);
     }
     console.log('');
   });
 }
 
 /**
- * 搜索记忆
+ * Search memories
  */
 function searchMemories(keyword) {
   const activeMemories = getMemories(CONFIG.activeDir);
@@ -125,19 +127,19 @@ function searchMemories(keyword) {
   
   const keywordLower = keyword.toLowerCase();
   const results = allMemories.filter(mem => {
-    // 搜索名称
+    // Search name
     if (mem.name.toLowerCase().includes(keywordLower)) {
       return true;
     }
-    // 搜索主题
+    // Search topic
     if (mem.topic && mem.topic.toLowerCase().includes(keywordLower)) {
       return true;
     }
-    // 搜索关键词
+    // Search keywords
     if (mem.keywords && mem.keywords.toLowerCase().includes(keywordLower)) {
       return true;
     }
-    // 搜索原始对话内容
+    // Search conversation content
     const conversationPath = path.join(mem.path, 'conversation.md');
     if (fs.existsSync(conversationPath)) {
       const content = fs.readFileSync(conversationPath, 'utf8');
@@ -149,28 +151,28 @@ function searchMemories(keyword) {
   });
   
   if (results.length === 0) {
-    console.log(`未找到包含 "${keyword}" 的记忆`);
+    console.log(`No memories found containing "${keyword}"`);
     return;
   }
   
-  console.log(`搜索结果 (共 ${results.length} 个)：\n`);
+  console.log(`Search results (${results.length} total):\n`);
   
   results.forEach((mem, index) => {
-    const locationLabel = mem.location === 'active' ? '[活跃]' : '[归档]';
+    const locationLabel = mem.location === 'active' ? '[Active]' : '[Archived]';
     console.log(`${index + 1}. ${locationLabel} ${mem.name}`);
-    console.log(`   主题：${mem.topic}`);
+    console.log(`   Topic: ${mem.topic}`);
     if (mem.keywords) {
       const kw = mem.keywords.length > 50 
         ? mem.keywords.substring(0, 50) + '...' 
         : mem.keywords;
-      console.log(`   关键词：${kw}`);
+      console.log(`   Keywords: ${kw}`);
     }
     console.log('');
   });
 }
 
 /**
- * 更新主技能索引（通过 API 调用后端）
+ * Update main skill index (via API call to backend)
  */
 async function updateIndex() {
   try {
@@ -179,73 +181,73 @@ async function updateIndex() {
     await updateIndexModule.main();
   } catch (err) {
     console.log('');
-    console.log('提示：索引更新失败，请确保 DeepSeek Cowork 应用正在运行');
-    console.log('或手动运行：node scripts/update_index.js');
+    console.log('Tip: Index update failed, please ensure DeepSeek Cowork app is running');
+    console.log('Or manually run: node scripts/update_index.js');
   }
 }
 
 /**
- * 激活记忆
+ * Activate memory
  */
 async function activateMemory(memoryName) {
-  // 确保数据目录结构存在
+  // Ensure data directory structure exists
   ensureDataDir();
   
   const archivePath = path.join(CONFIG.memoriesDir, CONFIG.archiveDir, memoryName);
   const activePath = path.join(CONFIG.memoriesDir, CONFIG.activeDir, memoryName);
   
-  // 检查记忆是否在归档中
+  // Check if memory is in archive
   if (!fs.existsSync(archivePath)) {
-    // 检查是否已经在活跃目录
+    // Check if already in active directory
     if (fs.existsSync(activePath)) {
-      console.log(`记忆 ${memoryName} 已经是活跃状态`);
+      console.log(`Memory ${memoryName} is already active`);
       return;
     }
     
-    console.error(`错误：未找到记忆 ${memoryName}`);
+    console.error(`Error: Memory not found ${memoryName}`);
     console.log('');
-    console.log('提示：使用以下命令查看归档记忆：');
+    console.log('Tip: Use the following command to view archived memories:');
     console.log('  node scripts/activate_memory.js --list');
     process.exit(1);
   }
   
-  // 确保活跃目录存在
+  // Ensure active directory exists
   const activeDir = path.join(CONFIG.memoriesDir, CONFIG.activeDir);
   if (!fs.existsSync(activeDir)) {
     fs.mkdirSync(activeDir, { recursive: true });
   }
   
-  // 移动记忆到活跃目录
+  // Move memory to active directory
   fs.renameSync(archivePath, activePath);
   
-  console.log(`✓ 记忆已激活：${memoryName}`);
-  console.log(`  从：${archivePath}`);
-  console.log(`  到：${activePath}`);
+  console.log(`✓ Memory activated: ${memoryName}`);
+  console.log(`  From: ${archivePath}`);
+  console.log(`  To: ${activePath}`);
   
-  // 显示记忆信息
+  // Show memory info
   const info = getMemoryInfo(activePath);
   if (info) {
-    console.log(`  主题：${info.topic}`);
+    console.log(`  Topic: ${info.topic}`);
   }
   
-  // 更新索引（通过 API）
+  // Update index (via API)
   await updateIndex();
 }
 
 /**
- * 显示帮助信息
+ * Show help message
  */
 function showHelp() {
-  console.log('activate_memory.js - 激活归档的记忆');
+  console.log('activate_memory.js - Activate Archived Memory');
   console.log('');
-  console.log('用法：');
-  console.log('  node activate_memory.js <memory-name>     激活指定记忆');
-  console.log('  node activate_memory.js --list            列出所有归档记忆');
-  console.log('  node activate_memory.js --search <keyword> 搜索记忆');
-  console.log('  node activate_memory.js --help            显示帮助');
+  console.log('Usage:');
+  console.log('  node activate_memory.js <memory-name>     Activate specified memory');
+  console.log('  node activate_memory.js --list            List all archived memories');
+  console.log('  node activate_memory.js --search <keyword> Search memories');
+  console.log('  node activate_memory.js --help            Show help');
 }
 
-// 主函数
+// Main function
 async function main() {
   const args = process.argv.slice(2);
   
@@ -261,7 +263,7 @@ async function main() {
   
   if (args[0] === '--search') {
     if (!args[1]) {
-      console.error('错误：请提供搜索关键词');
+      console.error('Error: Please provide search keyword');
       process.exit(1);
     }
     searchMemories(args[1]);
@@ -272,6 +274,6 @@ async function main() {
 }
 
 main().catch(err => {
-  console.error('执行出错:', err.message);
+  console.error('Execution error:', err.message);
   process.exit(1);
 });

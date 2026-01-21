@@ -1,33 +1,33 @@
 #!/usr/bin/env node
 
 /**
- * archive_script.js - 归档脚本到库
+ * archive_script.js - Archive Script to Library
  * 
- * 将执行成功的脚本保存到脚本库
+ * Save successfully executed scripts to script library
  * 
- * 用法：
- *   # 从代码字符串归档
+ * Usage:
+ *   # Archive from code string
  *   node archive_script.js \
  *     --code "(() => { ... })()" \
  *     --url "https://..." \
  *     --name "get_note_info" \
- *     --purpose "提取笔记信息" \
- *     --keywords "笔记,标题,点赞"
+ *     --purpose "Extract note info" \
+ *     --keywords "note,title,likes"
  * 
- *   # 从文件归档
+ *   # Archive from file
  *   node archive_script.js \
  *     --file "./my_script.js" \
  *     --url "https://..." \
  *     --name "get_note_info" \
- *     --purpose "提取笔记信息" \
- *     --keywords "笔记,标题,点赞"
+ *     --purpose "Extract note info" \
+ *     --keywords "note,title,likes"
  * 
- *   # 归档到通用目录
+ *   # Archive to common directory
  *   node archive_script.js \
  *     --code "..." \
  *     --common \
  *     --name "scroll_to_bottom" \
- *     --purpose "滚动到页面底部"
+ *     --purpose "Scroll to page bottom"
  * 
  * @created 2026-01-11
  */
@@ -47,26 +47,26 @@ const {
 } = require('./paths');
 
 /**
- * 计算代码哈希
- * @param {string} code - 代码字符串
- * @returns {string} 哈希值（前8位）
+ * Calculate code hash
+ * @param {string} code - Code string
+ * @returns {string} Hash value (first 8 chars)
  */
 function hashCode(code) {
-  // 移除注释和空白后计算哈希
+  // Calculate hash after removing comments and whitespace
   const normalized = code
-    .replace(/\/\*[\s\S]*?\*\//g, '')  // 移除块注释
-    .replace(/\/\/.*/g, '')             // 移除行注释
-    .replace(/\s+/g, ' ')               // 压缩空白
+    .replace(/\/\*[\s\S]*?\*\//g, '')  // Remove block comments
+    .replace(/\/\/.*/g, '')             // Remove line comments
+    .replace(/\s+/g, ' ')               // Compress whitespace
     .trim();
   
   return crypto.createHash('md5').update(normalized).digest('hex').substring(0, 8);
 }
 
 /**
- * 检查是否已有相同代码的脚本
- * @param {string} targetDir - 目标目录
- * @param {string} code - 代码
- * @returns {string|null} 已存在的脚本文件名，不存在返回 null
+ * Check if script with same code exists
+ * @param {string} targetDir - Target directory
+ * @param {string} code - Code
+ * @returns {string|null} Existing script filename, null if not found
  */
 function findDuplicateScript(targetDir, code) {
   if (!fs.existsSync(targetDir)) {
@@ -82,7 +82,7 @@ function findDuplicateScript(targetDir, code) {
     const filePath = path.join(targetDir, file);
     const existingCode = fs.readFileSync(filePath, 'utf8');
     
-    // 提取实际代码部分（跳过元信息注释）
+    // Extract actual code part (skip meta comment)
     const codeStart = existingCode.indexOf('(() =>') !== -1 
       ? existingCode.indexOf('(() =>')
       : existingCode.indexOf('(function');
@@ -99,21 +99,21 @@ function findDuplicateScript(targetDir, code) {
 }
 
 /**
- * 生成带元信息的脚本内容
- * @param {string} code - 原始代码
- * @param {Object} meta - 元信息
- * @returns {string} 带元信息的完整脚本
+ * Generate script content with metadata
+ * @param {string} code - Original code
+ * @param {Object} meta - Metadata
+ * @returns {string} Complete script with metadata
  */
 function generateScriptWithMeta(code, meta) {
   const { name, purpose, keywords, created, updated } = meta;
   
-  // 检查代码是否已有元信息头
+  // Check if code already has metadata header
   if (code.trim().startsWith('/**') && code.includes('@name')) {
-    // 已有元信息，更新它
+    // Already has metadata, update it
     return code.replace(/@updated\s+.+/, `@updated ${updated}`);
   }
   
-  // 生成新的元信息头
+  // Generate new metadata header
   const header = `/**
  * @name ${name}
  * @purpose ${purpose}
@@ -128,8 +128,8 @@ function generateScriptWithMeta(code, meta) {
 }
 
 /**
- * 更新站点元信息
- * @param {string} domain - 域名
+ * Update site metadata
+ * @param {string} domain - Domain
  */
 function updateSiteMeta(domain) {
   const siteFile = getSiteMetaFile(domain);
@@ -137,7 +137,7 @@ function updateSiteMeta(domain) {
   if (fs.existsSync(siteFile)) {
     const siteMeta = JSON.parse(fs.readFileSync(siteFile, 'utf8'));
     
-    // 统计脚本数量
+    // Count scripts
     const domainDir = getDomainDir(domain);
     const files = fs.readdirSync(domainDir);
     const scriptCount = files.filter(f => f.endsWith('.js') && !f.startsWith('_')).length;
@@ -150,9 +150,9 @@ function updateSiteMeta(domain) {
 }
 
 /**
- * 归档脚本
- * @param {Object} options - 归档选项
- * @returns {Object} 归档结果
+ * Archive script
+ * @param {Object} options - Archive options
+ * @returns {Object} Archive result
  */
 function archiveScript(options) {
   const {
@@ -166,24 +166,24 @@ function archiveScript(options) {
     force = false
   } = options;
   
-  // 获取代码
+  // Get code
   let scriptCode = code;
   if (file && !scriptCode) {
     if (!fs.existsSync(file)) {
-      return { success: false, error: `文件不存在: ${file}` };
+      return { success: false, error: `File not found: ${file}` };
     }
     scriptCode = fs.readFileSync(file, 'utf8');
   }
   
   if (!scriptCode) {
-    return { success: false, error: '未提供代码或文件' };
+    return { success: false, error: 'No code or file provided' };
   }
   
   if (!name) {
-    return { success: false, error: '未提供脚本名称' };
+    return { success: false, error: 'Script name not provided' };
   }
   
-  // 确定目标目录
+  // Determine target directory
   let targetDir;
   let domain;
   
@@ -193,37 +193,37 @@ function archiveScript(options) {
   } else if (url) {
     domain = extractDomain(url);
     if (!domain) {
-      return { success: false, error: `无法从 URL 提取域名: ${url}` };
+      return { success: false, error: `Cannot extract domain from URL: ${url}` };
     }
     ensureDomainDir(domain);
     targetDir = getDomainDir(domain);
   } else {
-    return { success: false, error: '需要提供 --url 或 --common 参数' };
+    return { success: false, error: 'Need to provide --url or --common parameter' };
   }
   
   ensureDataDir();
   
-  // 检查重复
+  // Check for duplicates
   const duplicate = findDuplicateScript(targetDir, scriptCode);
   if (duplicate && !force) {
     return {
       success: false,
-      error: `发现相同代码的脚本: ${duplicate}`,
+      error: `Found script with same code: ${duplicate}`,
       duplicate: duplicate
     };
   }
   
-  // 检查同名文件
+  // Check for same name file
   const targetFile = path.join(targetDir, `${name}.js`);
   if (fs.existsSync(targetFile) && !force) {
     return {
       success: false,
-      error: `同名脚本已存在: ${name}.js`,
+      error: `Script with same name exists: ${name}.js`,
       existing: targetFile
     };
   }
   
-  // 生成带元信息的脚本
+  // Generate script with metadata
   const today = formatDate();
   const fullScript = generateScriptWithMeta(scriptCode, {
     name,
@@ -233,25 +233,25 @@ function archiveScript(options) {
     updated: today
   });
   
-  // 写入文件
+  // Write file
   fs.writeFileSync(targetFile, fullScript, 'utf8');
   
-  // 更新站点元信息
+  // Update site metadata
   if (domain !== '_common') {
     updateSiteMeta(domain);
   }
   
   return {
     success: true,
-    message: `脚本已归档: ${name}.js`,
+    message: `Script archived: ${name}.js`,
     path: targetFile,
     domain: domain
   };
 }
 
 /**
- * 解析命令行参数
- * @returns {Object} 解析后的参数
+ * Parse command line arguments
+ * @returns {Object} Parsed arguments
  */
 function parseArgs() {
   const args = process.argv.slice(2);
@@ -304,46 +304,46 @@ function parseArgs() {
 }
 
 /**
- * 打印使用说明
+ * Print usage instructions
  */
 function printUsage() {
   console.log(`
-归档脚本到库
+Archive Script to Library
 
-用法:
-  node archive_script.js [选项]
+Usage:
+  node archive_script.js [options]
 
-选项:
-  --code <code>         脚本代码字符串
-  --file <path>         脚本文件路径
-  --url <url>           目标页面 URL（用于确定域名）
-  --name <name>         脚本名称（不含 .js 后缀）
-  --purpose <desc>      脚本用途描述
-  --keywords <kw1,kw2>  关键词（逗号分隔）
-  --common              归档到通用脚本目录
-  --force               强制覆盖已存在的脚本
-  --help, -h            显示此帮助信息
+Options:
+  --code <code>         Script code string
+  --file <path>         Script file path
+  --url <url>           Target page URL (for archive domain)
+  --name <name>         Script name (without .js suffix)
+  --purpose <desc>      Script purpose description
+  --keywords <kw1,kw2>  Keywords (comma-separated)
+  --common              Archive to common scripts directory
+  --force               Force overwrite existing script
+  --help, -h            Show this help message
 
-示例:
-  # 从代码字符串归档到特定站点
+Examples:
+  # Archive from code string to specific site
   node archive_script.js \\
     --code "(() => { return document.title; })()" \\
     --url "https://www.xiaohongshu.com/explore/xxx" \\
     --name "get_title" \\
-    --purpose "获取页面标题" \\
-    --keywords "标题,title"
+    --purpose "Get page title" \\
+    --keywords "title"
 
-  # 从文件归档到通用目录
+  # Archive from file to common directory
   node archive_script.js \\
     --file "./scroll_to_bottom.js" \\
     --common \\
     --name "scroll_to_bottom" \\
-    --purpose "滚动到页面底部加载更多"
+    --purpose "Scroll to page bottom to load more"
 `);
 }
 
 /**
- * 主函数
+ * Main function
  */
 function main() {
   const options = parseArgs();
@@ -357,24 +357,24 @@ function main() {
   
   if (result.success) {
     console.log(`✓ ${result.message}`);
-    console.log(`  路径: ${result.path}`);
-    console.log(`  域名: ${result.domain}`);
+    console.log(`  Path: ${result.path}`);
+    console.log(`  Domain: ${result.domain}`);
     console.log('');
-    console.log('提示: 运行 update_index.js 更新索引');
+    console.log('Tip: Run update_index.js to update index');
   } else {
-    console.error(`✗ 归档失败: ${result.error}`);
+    console.error(`✗ Archive failed: ${result.error}`);
     if (result.duplicate) {
-      console.log(`  已存在相同脚本: ${result.duplicate}`);
-      console.log('  使用 --force 强制覆盖');
+      console.log(`  Script with same code exists: ${result.duplicate}`);
+      console.log('  Use --force to overwrite');
     }
     if (result.existing) {
-      console.log(`  使用 --force 强制覆盖`);
+      console.log(`  Use --force to overwrite`);
     }
     process.exit(1);
   }
 }
 
-// 导出函数供其他模块使用
+// Export functions for other modules
 module.exports = {
   archiveScript,
   hashCode,
@@ -383,7 +383,7 @@ module.exports = {
   updateSiteMeta
 };
 
-// 如果直接运行则执行主函数
+// Execute main function if run directly
 if (require.main === module) {
   main();
 }
