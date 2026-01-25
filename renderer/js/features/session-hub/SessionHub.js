@@ -431,6 +431,14 @@ class SessionHub {
         // 更新状态栏工作目录显示
         this.app?.updateStatusBarWorkspace?.(workspaceDir);
         
+        // 同步更新 WorkspaceSettings 模块的状态和 UI
+        if (this.app?.workspaceSettings) {
+          this.app.workspaceSettings.workspaceDir = workspaceDir;
+          if (this.app.workspaceSettings.elements?.workspaceDirInput) {
+            this.app.workspaceSettings.elements.workspaceDirInput.value = workspaceDir;
+          }
+        }
+        
         // 重置文件面板状态并刷新
         if (this.app) {
           this.app.workspaceRoot = null;
@@ -479,6 +487,14 @@ class SessionHub {
           if (switchResult?.success) {
             // 更新状态栏工作目录显示
             this.app?.updateStatusBarWorkspace?.(result.path);
+            
+            // 同步更新 WorkspaceSettings 模块的状态和 UI
+            if (this.app?.workspaceSettings) {
+              this.app.workspaceSettings.workspaceDir = result.path;
+              if (this.app.workspaceSettings.elements?.workspaceDirInput) {
+                this.app.workspaceSettings.elements.workspaceDirInput.value = result.path;
+              }
+            }
             
             // 重置文件面板状态并刷新
             if (this.app) {
